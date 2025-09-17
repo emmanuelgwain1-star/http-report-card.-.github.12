@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>School Report Card System</title>
+<style>
+  body { font-family: Arial, sans-serif; margin:0; padding:0; }
+  .hidden { display:none; }
+  .btn { margin:5px; padding:6px 10px; cursor:pointer; border:1px solid #444; border-radius:5px; background:#eee; }
+  table { width:100%; border-collapse: collapse; margin:10px 0; }
+  th, td { border:1px solid #000; padding:5px; text-align:center; }
+  .clearfix::after { content:""; display: table; clear:both; }
+  .report-header .left { float:left; width:30%; font-size:12px; text-align:left; }
+  .report-header .center { display:inline-block; width:30%; text-align:center; }
+  .report-header .right { float:right; width:30%; font-size:12px; text-align:right; }
+  #logoPreview { margin-top:10px; border:1px solid #ccc; padding:5px; display:none; }
+  textarea { width:100%; height:60px; margin-top:5px; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage">
+  <h2>School Report Card Login</h2>
+  <input id="loginUser" placeholder="Username"><br>
+  <input id="loginPass" placeholder="Password" type="password"><br>
+  <select id="loginRole">
+    <option value="principal">Principal</option>
+    <option value="teacher">Teacher</option>
+  </select><br>
+  <button class="btn" onclick="login()">Login</button>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="hidden">
+  <h2>Dashboard</h2>
+  <button class="btn" onclick="showStudentForm()">Add Student</button>
+  <button class="btn" onclick="showSubjectForm()">Add Subject</button>
+  <button class="btn" onclick="viewStudents()">View Students</button>
+  <h3>School Information</h3>
+  <input id="schoolName" placeholder="School Name"><br>
+  <input id="schoolMotto" placeholder="School Motto"><br>
+  <input id="schoolAddress" placeholder="School Address"><br>
+  <button class="btn" onclick="saveSchoolInfo()">Save School Info</button><br><br>
+  <label><strong>Upload School Logo:</strong></label>
+  <input type="file" id="logoUpload" accept="image/*" onchange="uploadLogo(event)">
+  <br>
+  <img id="logoPreview" src="" alt="No Logo" width="100">
+  <br>
+  <button class="btn" onclick="deleteLogo()">Delete Logo</button><br><br>
+  <button class="btn" onclick="logout()">Logout</button>
+</div>
+
+<!-- ADD STUDENT -->
+<div id="studentForm" class="hidden">
+  <h3>Add Student</h3>
+  <input id="studentName" placeholder="Full Name"><br>
+  <input id="studentSex" placeholder="Sex (M/F)"><br>
+  <input id="studentClass" placeholder="Class"><br>
+  <input id="studentMaster" placeholder="Class Master/Mistress"><br>
+  <button class="btn" onclick="saveStudent()">Save Student</button>
+  <button class="btn" onclick="backDashboard()">Back</button>
+</div>
+
+<!-- ADD SUBJECT -->
+<div id="subjectForm" class="hidden">
+  <h3>Add Subject</h3>
+  <input id="subjectName" placeholder="Subject Name"><br>
+  <input id="subjectCoeff" placeholder="Coefficient" type="number"><br>
+  <button class="btn" onclick="saveSubject()">Save Subject</button>
+  <button class="btn" onclick="backDashboard()">Back</button>
+</div>
+
+<!-- VIEW STUDENTS -->
+<div id="studentsTable" class="hidden">
+  <h3>Students</h3>
+  <table>
+    <thead>
+      <tr><th>C/N</th><th>Name</th><th>Sex</th><th>Class</th><th>Master/Mistress</th><th>Actions</th></tr>
+    </thead>
+    <tbody id="studentRows"></tbody>
+  </table>
+  <button class="btn" onclick="backDashboard()">Back</button>
+</div>
+
+<!-- REPORT CARD -->
+<div id="reportCard" class="hidden">
+  <div class="report-header clearfix">
+    <div class="left">
+      REPUBLIC OF CAMEROON<br>
+      PEACE – WORK – FATHERLAND<br>
+      MINISTRY OF SECONDARY EDUCATION
+    </div>
+    <div class="center">
+      <img id="schoolLogo" src="" alt="Logo" width="60"><br>
+      <strong id="schoolNameDisplay"></strong><br>
+      <span id="schoolMottoDisplay"></span><br>
+      <span id="schoolAddressDisplay"></span>
+    </div>
+    <div class="right">
+      RÉPUBLIQUE DU CAMEROUN<br>
+      PAIX – TRAVAIL – PATRIE<br>
+      MINISTÈRE DES ENSEIGNEMENTS SECONDAIRES
+    </div>
+  </div>
+  <h3 id="studentInfo"></h3>
+  <label>Term:</label>
+  <select id="termSelect" onchange="viewReport(currentStudentIndex)">
+    <option value="1">First Term</option>
+    <option value="2">Second Term</option>
+    <option value="3">Third Term</option>
+  </select>
+  <table>
+    <thead id="subjectHeader"></thead>
+    <tbody id="marksBody"></tbody>
+  </table>
+  <p><strong>General Average:</strong> <span id="generalAverage"></span></p>
+  <p><strong>Position:</strong> <span id="position"></span></p>
+  <p><strong>General Remark:</strong></p>
+  <textarea id="generalRemark" placeholder="Enter general remark here..."></textarea>
+  <button class="btn" onclick="saveRemark()">Save Remark</button><br><br>
+  <button class="btn" onclick="downloadPDF()">Download PDF</button>
+  <button class="btn" onclick="backStudents()">Back</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+let students = JSON.parse(localStorage.getItem("students") || "[]");
+let subjects = JSON.parse(localStorage.getItem("subjects") || "[]");
+let logo = localStorage.getItem("logo") || "";
+let schoolInfo = JSON.parse(localStorage.getItem("schoolInfo") || "{}");
+let currentStudentIndex = null;
+
+// Example default accounts (username/password)
+const accounts = [
+  {username:"principal", password:"admin123", role:"principal"},
+  {username:"teacher1", password:"teach123", role:"teacher", assignedClass:"Form One"}
+];
+
+function saveData() {
+  localStorage.setItem("students", JSON.stringify(students));
+  localStorage.setItem("subjects", JSON.stringify(subjects));
+  localStorage.setItem("logo", logo);
+  localStorage.setItem("schoolInfo", JSON.stringify(schoolInfo));
+}
+
+function login(){
+  const user = document.getElementById("loginUser").value.trim();
+  const pass = document.getElementById("loginPass").value.trim();
+  const role = document.getElementById("loginRole").value;
+  let acc = accounts.find(a=>a.username===user && a.password===pass && a.role===role);
+  if(!acc) return alert("Invalid credentials");
+  document.getElementById("loginPage").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+  if(role==="teacher") filterClass(acc.assignedClass);
+}
+
+function filterClass(cls){
+  students = students.filter(s=>s.class===cls);
+}
+
+function toggleAll(){
+  ["dashboard","studentForm","subjectForm","studentsTable","reportCard"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+}
+function toggle(hide, show){
+  document.getElementById(hide).classList.add("hidden");
+  document.getElementById(show).classList.remove("hidden");
+}
+function showStudentForm(){ toggle("dashboard", "studentForm"); }
+function showSubjectForm(){ toggle("dashboard", "subjectForm"); }
+function viewStudents(){ toggle("dashboard", "studentsTable"); loadStudents(); }
+function backDashboard(){ toggleAll(); document.getElementById("dashboard").classList.remove("hidden"); }
+function backStudents(){ toggleAll(); document.getElementById("studentsTable").classList.remove("hidden"); }
+function logout(){ location.reload(); }
+
+function uploadLogo(event) {
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    logo = e.target.result;
+    saveData();
+    document.getElementById("logoPreview").src = logo;
+    document.getElementById("logoPreview").style.display = "block";
+  };
+  reader.readAsDataURL(file);
+}
+function deleteLogo(){ logo=""; saveData(); document.getElementById("logoPreview").style.display="none"; }
+
+function saveSchoolInfo(){
+  let name=document.getElementById("schoolName").value.trim();
+  let motto=document.getElementById("schoolMotto").value.trim();
+  let addr=document.getElementById("schoolAddress").value.trim();
+  schoolInfo={name,motto,address:addr};
+  saveData(); alert("School info saved!");
+}
+
+function saveStudent(){
+  let name=document.getElementById("studentName").value.trim();
+  let sex=document.getElementById("studentSex").value.trim();
+  let cls=document.getElementById("studentClass").value.trim();
+  let master=document.getElementById("studentMaster").value.trim();
+  if(!name) return alert("Enter student name");
+  students.push({name,sex,class:cls,master,marks:{term1:{},term2:{},term3:{}},generalRemark:""});
+  saveData();
+  alert("Student added!");
+}
+
+function saveSubject(){
+  let name=document.getElementById("subjectName").value.trim();
+  let coeff=parseInt(document.getElementById("subjectCoeff").value.trim());
+  if(!name||!coeff) return alert("Fill subject info");
+  subjects.push({name,coeff});
+  saveData(); alert("Subject added!");
+}
+
+function loadStudents(){
+  let tbody=document.getElementById("studentRows");
+  tbody.innerHTML="";
+  students.sort((a,b)=>a.name.localeCompare(b.name));
+  students.forEach((s,i)=>{
+    tbody.innerHTML+=`<tr>
+      <td>${i+1}</td><td>${s.name}</td><td>${s.sex}</td>
+      <td>${s.class}</td><td>${s.master}</td>
+      <td><button onclick="viewReport(${i})">Report</button></td>
+    </tr>`;
+  });
+}
+
+function viewReport(i){
+  toggleAll();
+  currentStudentIndex = i;
+  let s=students[i];
+  document.getElementById("reportCard").classList.remove("hidden");
+  let term = document.getElementById("termSelect").value;
+  let termKey = term==="1"?"term1":term==="2"?"term2":"term3";
+
+  document.getElementById("studentInfo").innerText=`${s.name} | ${s.sex} | Class: ${s.class} | Master/Mistress: ${s.master}`;
+  if(logo) document.getElementById("schoolLogo").src=logo;
+  document.getElementById("schoolNameDisplay").innerText=schoolInfo.name||"";
+  document.getElementById("schoolMottoDisplay").innerText=schoolInfo.motto||"";
+  document.getElementById("schoolAddressDisplay").innerText=schoolInfo.address||"";
+
+  // subjects table
+  let header="<tr><th>Subject</th><th>Coefficient</th><th>Mark</th><th>Remark</th></tr>";
+  document.getElementById("subjectHeader").innerHTML=header;
+  let tbody=document.getElementById("marksBody"); tbody.innerHTML="";
+  let totalMarks=0,totalCoeff=0;
+  subjects.forEach(sub=>{
+    let m=s.marks[termKey][sub.name]||"";
+    let remark = m?(m>=50?"Pass":"Fail"):"";
+    tbody.innerHTML+=`<tr><td>${sub.name}</td><td>${sub.coeff}</td><td contenteditable="true" onblur="updateMark('${termKey}','${sub.name}',this.innerText)">${m}</td><td>${remark}</td></tr>`;
+    if(m) { totalMarks+=m*sub.coeff; totalCoeff+=sub.coeff; }
+  });
+  document.getElementById("generalAverage").innerText = totalCoeff? (totalMarks/totalCoeff).toFixed(2) : "-";
+  document.getElementById("position").innerText="-";
+  document.getElementById("generalRemark").value=s.generalRemark||"";
+}
+
+function updateMark(termKey,subName,val){
+  let mark = parseFloat(val);
+  if(isNaN(mark)) mark="";
+  students[currentStudentIndex].marks[termKey][subName]=mark;
+  saveData();
+  viewReport(currentStudentIndex);
+}
+
+function saveRemark(){
+  let remark=document.getElementById("generalRemark").value.trim();
+  students[currentStudentIndex].generalRemark=remark;
+  saveData();
+  alert("General remark saved!");
+}
+
+function downloadPDF(){
+  const { jsPDF } = window.jspdf;
+  let doc = new jsPDF();
+  doc.text("REPORT CARD",90,20);
+  doc.html(document.querySelector("#reportCard"),{
+    callback:function(pdf){pdf.save("report_card.pdf");},x:10,y:30
+  });
+}
+
+// logo preview load
+window.onload = function(){
+  if(logo){ document.getElementById("logoPreview").src=logo; document.getElementById("logoPreview").style.display="block"; }
+};
+</script>
+</body>
+</html>
